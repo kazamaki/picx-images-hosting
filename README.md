@@ -1,3 +1,3 @@
-# 使用PicX创建的个人图床
+# 使用PicX创建的图床
 
-[PicX](https://github.com/XPoet/picx) 是使用 GitHub 托管图像免费开源的工具。
+使用GitHub托管图像的免费开源工具 [PicX](https://github.com/XPoet/picx) 
