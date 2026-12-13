@@ -280,8 +280,8 @@
                 const sizeMB = (image.size / 1024 / 1024).toFixed(2);
                 const sizeText = sizeMB > 1 ? `${sizeMB} MB` : `${(image.size / 1024).toFixed(2)} KB`;
 
-                // 生成 ChinaJsDelivr Markdown 链接
-                const mdLink = `![image](${CDN_PREFIX}/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${image.path})`;
+                // 生成 ChinaJsDelivr 纯 URL（不带 ![image]() 包装）
+                const cdnUrl = `${CDN_PREFIX}/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${image.path}`;
 
                 card.innerHTML = `
                     <img src="${image.url}" alt="${image.name}" loading="lazy" class="preview-img" data-full="${image.url}">
@@ -289,11 +289,11 @@
                         <div class="image-name">${image.name}</div>
                         <div class="image-size">大小: ${sizeText}</div>
                         <div style="display: flex; flex-direction: column; gap: 6px;">
-                            <a href="#" class="image-link copy-md-btn" data-md="${encodeURIComponent(mdLink)}">
-                                📋 复制 Markdown 链接
+                            <a href="#" class="image-link copy-url-btn" data-url="${encodeURIComponent(cdnUrl)}">
+                                📋 复制链接
                             </a>
-                            <a href="${image.url}" target="_blank" class="image-link">
-                                🔗 原图链接
+                            <a href="#" class="image-link copy-url-btn" data-url="${encodeURIComponent(cdnUrl)}">
+                                🖼️ 原图链接（点击复制）
                             </a>
                         </div>
                     </div>
@@ -325,33 +325,42 @@
             }
         }
 
-        // ========== 事件委托：点击复制 Markdown 链接 ==========
+        // 通用复制函数
+        async function copyToClipboard(text, btn) {
+            try {
+                await navigator.clipboard.writeText(text);
+                showCopied(btn);
+            } catch (err) {
+                // 降级方案（兼容旧浏览器/HTTP 环境）
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showCopied(btn);
+            }
+        }
+
+        // 复制成功反馈
+        function showCopied(btn) {
+            const originalText = btn.textContent;
+            btn.textContent = '✅ 已复制！';
+            btn.style.color = '#27ae60';
+            setTimeout(() => {
+                btn.textContent = originalText;
+                btn.style.color = '';
+            }, 1500);
+        }
+
+        // ========== 事件委托 ==========
         document.addEventListener('click', async function(e) {
-            // 复制 Markdown 链接
-            const copyBtn = e.target.closest('.copy-md-btn');
+            // 点击复制链接按钮（两个按钮共用同一逻辑）
+            const copyBtn = e.target.closest('.copy-url-btn');
             if (copyBtn) {
                 e.preventDefault();
-                const mdText = decodeURIComponent(copyBtn.getAttribute('data-md'));
-                try {
-                    await navigator.clipboard.writeText(mdText);
-                    const originalText = copyBtn.textContent;
-                    copyBtn.textContent = '✅ 已复制！';
-                    copyBtn.style.color = '#27ae60';
-                    setTimeout(() => {
-                        copyBtn.textContent = originalText;
-                        copyBtn.style.color = '';
-                    }, 1500);
-                } catch (err) {
-                    // 降级方案（兼容旧浏览器/HTTP 环境）
-                    const textarea = document.createElement('textarea');
-                    textarea.value = mdText;
-                    document.body.appendChild(textarea);
-                    textarea.select();
-                    document.execCommand('copy');
-                    document.body.removeChild(textarea);
-                    copyBtn.textContent = '✅ 已复制！';
-                    setTimeout(() => { copyBtn.textContent = '📋 复制 Markdown 链接'; }, 1500);
-                }
+                const url = decodeURIComponent(copyBtn.getAttribute('data-url'));
+                await copyToClipboard(url, copyBtn);
                 return;
             }
 
