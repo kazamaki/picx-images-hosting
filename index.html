@@ -223,18 +223,27 @@
                 const sizeMB = (image.size / 1024 / 1024).toFixed(2);
                 const sizeText = sizeMB > 1 ? `${sizeMB} MB` : `${(image.size / 1024).toFixed(2)} KB`;
                 
-                card.innerHTML = `
-                    <a href="${image.githubUrl}" target="_blank">
-                        <img src="${image.url}" alt="${image.name}" loading="lazy">
+        // 生成 ChinaJsDelivr Markdown 链接
+        const mdLink = `![image](https://jsd.cdn.zzko.cn/gh/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${image.path})`;
+
+        card.innerHTML = `
+            <a href="${image.url}" target="_blank">
+                <img src="${image.url}" alt="${image.name}" loading="lazy">
+            </a>
+            <div class="image-info">
+                <div class="image-name">${image.name}</div>
+                <div class="image-size">大小: ${sizeText}</div>
+                <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
+                    <a href="#" class="image-link copy-md-btn" data-md="${encodeURIComponent(mdLink)}">
+                        📋 复制 Markdown 链接
                     </a>
-                    <div class="image-info">
-                        <div class="image-name">${image.name}</div>
-                        <div class="image-size">大小: ${sizeText}</div>
-                        <a href="${image.url}" target="_blank" class="image-link">
-                            🔗 原图链接
-                        </a>
-                    </div>
-                `;
+                    <a href="${image.url}" target="_blank" class="image-link">
+                        🔗 原图链接
+                    </a>
+                </div>
+            </div>
+        `;
+
                 
                 gallery.appendChild(card);
             });
@@ -257,6 +266,35 @@
             const { images, directories } = await fetchImages();
             renderGallery(images, directories);
         });
+            // 点击复制 Markdown 链接
+    document.querySelectorAll('.copy-md-btn').forEach(btn => {
+        btn.addEventListener('click', async function(e) {
+            e.preventDefault();
+            const mdText = decodeURIComponent(this.getAttribute('data-md'));
+            try {
+                await navigator.clipboard.writeText(mdText);
+                // 复制成功反馈
+                const originalText = this.textContent;
+                this.textContent = '✅ 已复制！';
+                this.style.color = '#27ae60';
+                setTimeout(() => {
+                    this.textContent = originalText;
+                    this.style.color = '';
+                }, 1500);
+            } catch (err) {
+                // 兼容不支持 clipboard API 的环境（如 HTTP 站点）
+                const textarea = document.createElement('textarea');
+                textarea.value = mdText;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                this.textContent = '✅ 已复制！';
+                setTimeout(() => { this.textContent = '📋 复制 Markdown 链接'; }, 1500);
+            }
+        });
+    });
+
     </script>
 </body>
 </html>
