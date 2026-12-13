@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的图床 - img.aimother.com</title>
+    <style>
+        /* 基础样式 - 让页面更好看 */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            color: #2c3e50;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        .header p {
+            color: #7f8c8d;
+            font-size: 1.1em;
+        }
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .image-card {
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        .image-card:hover {
+            transform: translateY(-5px);
+        }
+        .image-card img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            display: block;
+        }
+        .image-info {
+            padding: 12px;
+        }
+        .image-name {
+            font-size: 0.9em;
+            color: #2c3e50;
+            word-break: break-all;
+            margin-bottom: 5px;
+        }
+        .image-link {
+            font-size: 0.8em;
+            color: #3498db;
+            text-decoration: none;
+            word-break: break-all;
+        }
+        .image-link:hover {
+            text-decoration: underline;
+        }
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+            color: #7f8c8d;
+        }
+        .directory {
+            background: #e8f4f8;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            max-width: 1200px;
+            margin: 0 auto 20px auto;
+        }
+        .directory-title {
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        .directory-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .directory-item {
+            background: white;
+            padding: 8px 15px;
+            border-radius: 5px;
+            color: #3498db;
+            text-decoration: none;
+            font-size: 0.9em;
+        }
+        .directory-item:hover {
+            background: #3498db;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🖼️ 我的图床</h1>
+        <p>域名: img.aimother.com | 自动生成索引</p>
+    </div>
+    
+    <div id="directoryNav" class="directory">
+        <div class="directory-title">📁 目录导航</div>
+        <div class="directory-list" id="directoryList"></div>
+    </div>
+    
+    <div class="gallery" id="gallery">
+        <div class="loading">🔄 正在加载图片列表...</div>
+    </div>
+
+    <script>
+        // 配置：您的 GitHub 仓库信息
+        const GITHUB_USER = 'kazamaki'; // 替换为您的 GitHub 用户名
+        const GITHUB_REPO = 'picx-images-hosting'; // 替换为您的仓库名
+        const GITHUB_BRANCH = 'master'; // 替换为您的分支名
+        
+        // 获取图片列表的函数
+        async function fetchImages() {
+            const apiUrl = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/?ref=${GITHUB_BRANCH}`;
+            
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                
+                if (!Array.isArray(data)) {
+                    throw new Error('API 返回数据格式错误');
+                }
+                
+                // 过滤出图片文件和文件夹
+                const images = [];
+                const directories = [];
+                
+                data.forEach(item => {
+                    if (item.type === 'file' && item.name.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)$/i)) {
+                        images.push({
+                            name: item.name,
+                            path: item.path,
+                            url: item.download_url,
+                            githubUrl: item.html_url,
+                            size: item.size
+                        });
+                    } else if (item.type === 'dir') {
+                        directories.push({
+                            name: item.name,
+                            path: item.path
+                        });
+                    }
+                });
+                
+                return { images, directories };
+            } catch (error) {
+                console.error('获取图片列表失败:', error);
+                return { images: [], directories: [] };
+            }
+        }
+        
+        // 渲染图片列表
+        function renderGallery(images, directories) {
+            const gallery = document.getElementById('gallery');
+            const directoryList = document.getElementById('directoryList');
+            
+            // 清除加载提示
+            gallery.innerHTML = '';
+            
+            // 渲染目录导航
+            if (directories.length > 0) {
+                directoryList.innerHTML = directories.map(dir => `
+                    <a href="#" class="directory-item" data-path="${dir.path}">
+                        📁 ${dir.name}
+                    </a>
+                `).join('');
+                
+                // 为目录项添加点击事件
+                document.querySelectorAll('.directory-item').forEach(item => {
+                    item.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        const path = this.getAttribute('data-path');
+                        fetchImages(path).then(({images, directories}) => {
+                            renderGallery(images, directories);
+                            // 更新面包屑导航
+                            updateBreadcrumb(path);
+                        });
+                    });
+                });
+            } else {
+                directoryList.innerHTML = '<span class="directory-item">📄 根目录</span>';
+            }
+            
+            // 渲染图片
+            if (images.length === 0) {
+                gallery.innerHTML = `
+                    <div class="loading">
+                        <p>📭 暂无图片</p>
+                        <p style="font-size: 0.9em; color: #95a5a6; margin-top: 10px;">
+                            请通过 PicX 上传图片后再访问此页面
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // 按文件名排序
+            images.sort((a, b) => a.name.localeCompare(b.name));
+            
+            // 创建图片卡片
+            images.forEach(image => {
+                const card = document.createElement('div');
+                card.className = 'image-card';
+                
+                // 格式化文件大小
+                const sizeMB = (image.size / 1024 / 1024).toFixed(2);
+                const sizeText = sizeMB > 1 ? `${sizeMB} MB` : `${(image.size / 1024).toFixed(2)} KB`;
+                
+                card.innerHTML = `
+                    <a href="${image.githubUrl}" target="_blank">
+                        <img src="${image.url}" alt="${image.name}" loading="lazy">
+                    </a>
+                    <div class="image-info">
+                        <div class="image-name">${image.name}</div>
+                        <div class="image-size">大小: ${sizeText}</div>
+                        <a href="${image.url}" target="_blank" class="image-link">
+                            🔗 原图链接
+                        </a>
+                    </div>
+                `;
+                
+                gallery.appendChild(card);
+            });
+            
+            // 添加图片数量统计
+            const statsDiv = document.createElement('div');
+            statsDiv.style.cssText = 'text-align: center; margin-top: 30px; color: #7f8c8d;';
+            statsDiv.innerHTML = `共 ${images.length} 张图片 | 生成时间: ${new Date().toLocaleString('zh-CN')}`;
+            gallery.appendChild(statsDiv);
+        }
+        
+        // 更新面包屑导航
+        function updateBreadcrumb(path) {
+            // 这里可以添加面包屑导航功能
+            console.log('当前路径:', path);
+        }
+        
+        // 页面加载完成后获取图片
+        document.addEventListener('DOMContentLoaded', async () => {
+            const { images, directories } = await fetchImages();
+            renderGallery(images, directories);
+        });
+    </script>
+</body>
+</html>
