@@ -175,7 +175,7 @@
         const GITHUB_USER = 'kazamaki';             // 您的 GitHub 用户名
         const GITHUB_REPO = 'picx-images-hosting';  // 您的仓库名
         const GITHUB_BRANCH = 'main';               // 您的分支名
-        const CDN_PREFIX = 'https://jsd.cdn.zzko.cn/gh'; // ChinaJsDelivr 前缀
+        const CDN_PREFIX = 'https://cdn.jsdelivr.net/gh'; // jsDelivr CDN 前缀
         // ==============================
 
         // 当前路径状态
@@ -280,8 +280,10 @@
                 const sizeMB = (image.size / 1024 / 1024).toFixed(2);
                 const sizeText = sizeMB > 1 ? `${sizeMB} MB` : `${(image.size / 1024).toFixed(2)} KB`;
 
-                // 生成 ChinaJsDelivr 纯 URL（不带 ![image]() 包装）
+                // jsDelivr CDN 纯 URL
                 const cdnUrl = `${CDN_PREFIX}/${GITHUB_USER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${image.path}`;
+                // Markdown 格式链接：![image](CDN地址)
+                const markdownUrl = `![image](${cdnUrl})`;
 
                 card.innerHTML = `
                     <img src="${image.url}" alt="${image.name}" loading="lazy" class="preview-img" data-full="${image.url}">
@@ -289,8 +291,8 @@
                         <div class="image-name">${image.name}</div>
                         <div class="image-size">大小: ${sizeText}</div>
                         <div style="display: flex; flex-direction: column; gap: 6px;">
-                            <a href="#" class="image-link copy-url-btn" data-url="${encodeURIComponent(cdnUrl)}">
-                                📋 复制链接
+                            <a href="#" class="image-link copy-url-btn" data-url="${encodeURIComponent(markdownUrl)}">
+                                📋 Markdown链接（点击复制）
                             </a>
                             <a href="#" class="image-link copy-url-btn" data-url="${encodeURIComponent(cdnUrl)}">
                                 🖼️ 原图链接（点击复制）
@@ -355,7 +357,7 @@
 
         // ========== 事件委托 ==========
         document.addEventListener('click', async function(e) {
-            // 点击复制链接按钮（两个按钮共用同一逻辑）
+            // 点击复制链接按钮（Markdown链接 / 原图链接 共用逻辑）
             const copyBtn = e.target.closest('.copy-url-btn');
             if (copyBtn) {
                 e.preventDefault();
